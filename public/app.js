@@ -102,11 +102,12 @@ function render() {
 
   document.querySelectorAll('#period button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === period));
   const from = since(period), rows = table(db.tacos.filter(t => t.at >= from)), max = rows[0].n;
-  $('#rank').replaceChildren(...rows.map(r => {
-    const top = max && r.n === max, li = el('li', top ? 'top' : ''), b = el('button'), name = el('span', 'name', r.slot), bar = el('span', 'bar'), fill = el('i');
+  $('#rank').replaceChildren(...rows.map((r, i) => {
+    const top = max && r.n === max, li = el('li', top ? 'top' : ''), b = el('button'), name = el('span', 'name', r.slot);
     if (top) name.append(crown());
-    b.type = 'button'; b.onclick = () => openProfile(r.slot); fill.style.width = max ? r.n / max * 100 + '%' : 0; bar.append(fill);
-    b.append(avatar(r.slot), name, el('span', 'n', r.n), bar); li.append(b); return li;
+    li.style.setProperty('--step', rows.length - 1 - i); // el primero, en el escalón más alto
+    b.type = 'button'; b.onclick = () => openProfile(r.slot);
+    b.append(avatar(r.slot), name, el('span', 'n', r.n)); li.append(b); return li;
   }));
   const list = newest(db.tacos);
   $('#wall').replaceChildren(...(list.length ? list.slice(0, shown).map(t => tile(t, true)) : [el('p', 'empty', 'Aquí saldrán las fotos. Sin foto no hay taco.')]));
