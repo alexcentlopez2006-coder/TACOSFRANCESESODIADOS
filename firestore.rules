@@ -49,7 +49,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['taco', 'slot'])
         && request.resource.data.slot == mySlot()
         && id == request.resource.data.taco + '_' + request.resource.data.slot
-        && exists(/databases/$(database)/documents/tacos/$(request.resource.data.taco));
+        && (request.resource.data.taco == 'descubrimiento' || exists(/databases/$(database)/documents/tacos/$(request.resource.data.taco)));
       allow delete: if member() && resource.data.slot == mySlot();
     }
     match /comments/{id} {
@@ -59,7 +59,7 @@ service cloud.firestore {
         && request.resource.data.slot == mySlot()
         && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 200
         && request.resource.data.at == request.time
-        && exists(/databases/$(database)/documents/tacos/$(request.resource.data.taco));
+        && (request.resource.data.taco == 'descubrimiento' || exists(/databases/$(database)/documents/tacos/$(request.resource.data.taco)));
       allow delete: if member() && resource.data.slot == mySlot();
     }
     match /photos/{id} {

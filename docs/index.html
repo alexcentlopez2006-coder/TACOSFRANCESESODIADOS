@@ -42,11 +42,12 @@
     <p class="err" id="pin-err" role="alert"></p><button class="cta" type="submit" id="pin-go"></button></form>
 
   <div class="only ready" data-tab="inicio">
+    <section class="countdown" hidden></section>
     <section><button class="cta" id="add" type="button">Me he comido un taco</button><p class="gap" id="gap"></p></section>
     <section><h2 class="vh">Últimos tacos</h2><div id="feed"></div><p class="empty" id="no-feed">Aún no hay tacos. El primero que suba uno estrena esto.</p><button class="quiet" id="more" type="button">Ver más</button></section>
   </div>
   <div class="only ready" data-tab="ranking">
-    <section><h2 class="big-title" id="season"></h2><p class="soft">Toca a un jugador para ver sus tacos.</p>
+    <section><h2 class="big-title" id="season"></h2><div class="countdown" hidden></div><p class="soft">Toca a un jugador para ver sus tacos.</p>
       <table class="league"><thead id="lhead"></thead><tbody id="lbody"></tbody></table></section>
   </div>
   <div class="only ready" data-tab="mis-datos">
@@ -67,6 +68,7 @@
   <fieldset><legend>¿Con quién?</legend><div class="chips" id="company"></div></fieldset>
   <label class="field">Alguien más<input name="guest" maxlength="40" placeholder="Opcional" autocomplete="off"></label>
   <label class="field">Comentario<input name="note" maxlength="120" placeholder="Opcional" autocomplete="off"></label>
+  <p class="warn" id="pre-warn" hidden>La temporada aún no ha empezado: este taco se verá, pero no sumará en el ranking.</p>
   <p class="warn">Se guarda con la fecha y la hora de ahora. Una vez sumado, no se puede borrar.</p>
   <p class="err" id="taco-err" role="alert"></p>
   <button class="cta" type="submit" id="send">Sumar taco</button>

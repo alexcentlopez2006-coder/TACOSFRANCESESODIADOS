@@ -59,6 +59,17 @@ div.ready{display:grid;gap:2.6rem}div.ready>*{min-width:0}
 .cform input:focus-visible,.cform button:focus-visible{outline-offset:-4px}
 .entry{margin-top:1.2rem;padding:.8rem .8rem 1rem;border:3px solid var(--ink);background:#f8efe2 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='62'%3E%3Cg font-family='Arial Black,Arial' font-weight='900' font-size='14' fill='%23e8375c' fill-opacity='.5' transform='rotate(-9 75 31)'%3E%3Ctext x='0' y='24'%3EGOOD FOOD ★%3C/text%3E%3Ctext x='42' y='54' fill='none' stroke='%23e8375c' stroke-opacity='.55' stroke-width='.7'%3EGOOD FOOD%3C/text%3E%3C/g%3E%3C/svg%3E")}.entry .ph{border:.45rem solid var(--card);box-shadow:0 2px 7px #0005}.entry h3,.entry p{background:var(--card);padding:.1rem .7rem}.entry h3{margin-top:.7rem;padding-top:.5rem}.entry p:last-child{padding-bottom:.6rem}
 
+/* publicación fija con varias fotos */
+.first{background:#fff3c4}.first .phead .ico{width:3rem;height:2.8rem;flex:none}.first h2{font-size:1.5rem;line-height:1.1}
+.album{position:relative}.strip{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}.strip>div{flex:0 0 100%;scroll-snap-align:start}.strip:focus-visible{outline-offset:-4px}
+.album .arrow{position:absolute;top:calc(50% - 1.4rem);background:var(--card);border:3px solid var(--ink);border-radius:50%;font-size:1.3rem}.album .prev{left:.6rem}.album .next{right:.6rem}
+.num{position:absolute;top:.7rem;right:.6rem;background:var(--card);border:3px solid var(--ink);border-radius:.8rem;padding:.1rem .6rem}
+.dots{display:flex;justify-content:center;gap:.4rem;padding-top:.7rem}.dots i{width:.6rem;height:.6rem;border-radius:50%;border:2px solid var(--ink)}.dots .on{background:var(--pink)}
+
+/* cuenta atrás */
+.countdown{text-align:center}.countdown h2{font-size:1.45rem}[data-tab=ranking] .countdown{margin:1.4rem 0}
+.clock{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.6rem;margin-top:.9rem}.clock div{background:var(--card);border:3px solid var(--ink);border-radius:1.1rem .8rem 1.2rem .9rem;box-shadow:-4px 5px 0 var(--ink);padding:.6rem 0 .5rem}.clock div:nth-child(odd){transform:rotate(-2deg)}.clock div:nth-child(even){transform:rotate(1.5deg)}.clock b{display:block;font:400 clamp(2rem,11vw,2.9rem)/1.1 var(--g)}.clock span{font-size:.92rem}
+
 /* clasificación pintada en la pared */
 .big-title{font-size:2.35rem;line-height:1.1;transform:rotate(-2deg);transform-origin:0 100%;margin-bottom:.6rem}
 table{width:100%;border-collapse:collapse;margin-top:1rem}th{text-align:left}td{text-align:center}

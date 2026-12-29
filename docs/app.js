@@ -1,5 +1,6 @@
 import * as store from './store.js';
 import SEASON from './season.js';
+import FIRST from './descubrimiento.js';
 
 // Carta sacada del vídeo del local. Los ids también están en firestore.rules.
 const MENU = [
@@ -27,6 +28,7 @@ const avatar = slot => { const a = sign(el('span', 'av', LOOK[slot]), slot); a.s
 
 let db, picked = null, shown = 10, img = null, reading = 0, sending = false;
 
+const started = () => Date.now() >= +SEASON.start;
 const inSeason = () => db.tacos.filter(t => t.at >= +SEASON.start && t.at < +SEASON.end);
 const table = list => store.SLOTS.map(slot => ({ slot, n: list.filter(t => t.slot === slot).length })).sort((a, b) => b.n - a.n);
 const newest = list => [...list].sort((a, b) => b.at - a.at);
@@ -45,19 +47,38 @@ async function load(node, id) {
 const photoOf = (t, alt = '') => { const i = el('img', 'ph'); i.alt = alt; i.src = BLANK; i.dataset.id = t.id; seen.observe(i); return i; };
 const attempt = p => p.catch(e => { console.error(e); toast('No se ha podido guardar. Mira tu internet.'); });
 
+// Varias fotos que se pasan con el dedo o con las flechas.
+function album(photos, alt) {
+  const box = el('div', 'album'), strip = el('div', 'strip'), n = el('span', 'num');
+  strip.tabIndex = 0; strip.setAttribute('aria-label', `${alt}: ${photos.length} fotos`);
+  strip.append(...photos.map((src, i) => { const f = el('div'), im = el('img', 'ph'); im.src = src; im.loading = i ? 'lazy' : 'eager'; im.alt = `${alt}, foto ${i + 1}`; f.append(im); return f; }));
+  box.append(strip); if (photos.length < 2) return box;
+  const at = () => Math.round(strip.scrollLeft / (strip.clientWidth || 1)), dots = el('div', 'dots'), arrow = (cls, txt, label, d) => { const b = el('button', 'arrow ' + cls, txt); b.type = 'button'; b.setAttribute('aria-label', label); b.onclick = () => slide(strip, d); return b; };
+  const prev = arrow('prev', '‹', 'Foto anterior', -1), next = arrow('next', '›', 'Foto siguiente', 1);
+  dots.setAttribute('aria-hidden', 'true'); dots.append(...photos.map(() => el('i')));
+  const mark = () => { const i = at(); n.textContent = `${i + 1}/${photos.length}`; [...dots.children].forEach((d, j) => d.classList.toggle('on', i === j)); prev.hidden = !i; next.hidden = i === photos.length - 1; };
+  strip.onscroll = mark; mark(); box.append(prev, next, n, dots); return box;
+}
+
 // Cada publicación se crea una vez y luego solo se actualiza, para no borrar lo que estás escribiendo.
 const posts = new Map();
 function post(t) {
   if (!posts.has(t.id)) {
-    const n = el('article', 'post'), head = el('button', 'phead'), like = el('button', 'like'), cap = el('div', 'pcap'), form = el('form', 'cform'), inp = el('input'), send = el('button', '', 'Publicar');
-    head.type = like.type = 'button'; head.append(avatar(t.slot), sign(el('span', '', t.slot), t.slot)); head.onclick = () => openPlayer(t.slot);
+    const n = el('article', 'post'), like = el('button', 'like'), cap = el('div', 'pcap'), form = el('form', 'cform'), inp = el('input'), send = el('button', '', 'Publicar');
+    const first = t === FIRST, head = el(first ? 'div' : 'button', 'phead');
+    like.type = 'button';
+    if (first) { n.classList.add('first'); head.append(icon('i-taco'), el('h2', '', t.title)); }
+    else { head.type = 'button'; head.append(avatar(t.slot), sign(el('span', '', t.slot), t.slot)); head.onclick = () => openPlayer(t.slot); }
     like.onclick = () => attempt(store.like(t.id, like.getAttribute('aria-pressed') !== 'true'));
-    const bio = el('p'); bio.append(el('b', '', nameOf(t.taco)), t.note ? ` ${t.note}` : '');
-    cap.append(bio); if (withWho(t)) cap.append(el('p', 'soft', withWho(t))); cap.append(el('p', 'soft', when(t.at)));
-    inp.maxLength = 200; inp.placeholder = 'Añade un comentario…'; inp.setAttribute('aria-label', `Comentar el taco de ${t.slot}`); inp.autocomplete = 'off'; inp.enterKeyHint = 'send';
+    if (first) { cap.append(el('p', '', t.text)); if (t.date) cap.append(el('p', 'soft', t.date)); }
+    else {
+      const bio = el('p'); bio.append(el('b', '', nameOf(t.taco)), t.note ? ` ${t.note}` : '');
+      cap.append(bio); if (withWho(t)) cap.append(el('p', 'soft', withWho(t))); cap.append(el('p', 'soft', when(t.at)));
+    }
+    inp.maxLength = 200; inp.placeholder = 'Añade un comentario…'; inp.setAttribute('aria-label', first ? 'Comentar el taco del descubrimiento' : `Comentar el taco de ${t.slot}`); inp.autocomplete = 'off'; inp.enterKeyHint = 'send';
     form.append(inp, send);
     form.onsubmit = e => { e.preventDefault(); const text = inp.value.trim(); if (!text) return; inp.value = ''; attempt(store.comment(t.id, text)); };
-    n.append(head, photoOf(t, `${nameOf(t.taco)} de ${t.slot}`), like, cap, el('ul', 'comments'), form);
+    n.append(head, first ? album(t.photos, t.title) : photoOf(t, `${nameOf(t.taco)} de ${t.slot}`), like, cap, el('ul', 'comments'), form);
     posts.set(t.id, n);
   }
   const n = posts.get(t.id), like = n.querySelector('.like'), who = db.likes.filter(l => l.taco === t.id).map(l => l.slot), mine = who.includes(db.me);
@@ -71,10 +92,10 @@ function post(t) {
   return n;
 }
 function renderFeed() {
-  const list = newest(db.tacos), show = list.slice(0, shown).map(post), box = $('#feed');
+  const list = newest(db.tacos), show = [...(FIRST.photos.length ? [FIRST] : []), ...list.slice(0, shown)].map(post), box = $('#feed');
   [...box.children].forEach(c => { if (!show.includes(c)) c.remove(); });
   show.forEach((n, i) => { if (box.children[i] !== n) box.insertBefore(n, box.children[i] ?? null); });
-  $('#no-feed').hidden = !!list.length; $('#more').hidden = list.length <= shown;
+  $('#no-feed').hidden = !!show.length; $('#more').hidden = list.length <= shown;
 }
 
 // Lista de tacos con foto: la usan el ranking (un jugador) y el calendario (un día).
@@ -109,7 +130,7 @@ function renderCalendar(mine) {
   const by = {}; mine.forEach(t => (by[key(new Date(t.at))] ??= []).push(t));
   const today = key(new Date()), sig = today + db.me + mine.map(t => t.id).join(); if (sig === calKey) return; calKey = sig;
   const cal = $('#cal'), keep = cal.scrollLeft, first = !cal.children.length, months = [];
-  for (let m = new Date(SEASON.start.getFullYear(), SEASON.start.getMonth(), 1); m < SEASON.end; m = new Date(m.getFullYear(), m.getMonth() + 1, 1)) {
+  for (let m = new Date(SEASON.calendar); m < SEASON.end; m = new Date(m.getFullYear(), m.getMonth() + 1, 1)) {
     const box = el('div', 'month'), grid = el('div', 'days'), title = m.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
     box.append(el('h3', '', title[0].toUpperCase() + title.slice(1)), grid); box.dataset.m = `${m.getFullYear()}-${m.getMonth()}`;
     'LMXJVSD'.split('').forEach(d => grid.append(el('span', 'dow', d)));
@@ -130,7 +151,26 @@ function renderCalendar(mine) {
   cal.replaceChildren(...months); if (first) calToday = true; else cal.scrollLeft = keep;
 }
 let calToday = true; // al abrir la pestaña por primera vez, ir al mes de hoy
-const step = n => { const c = $('#cal'); c.scrollTo({ left: (Math.round(c.scrollLeft / c.clientWidth) + n) * c.clientWidth, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); };
+const slide = (c, n) => { c.scrollTo({ left: (Math.round(c.scrollLeft / c.clientWidth) + n) * c.clientWidth, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); };
+const step = n => slide($('#cal'), n);
+
+// Cuenta atrás hasta que empieza la temporada. Al llegar a cero la app pasa sola a contar tacos.
+let waiting = !started();
+function countdown() {
+  const left = Math.max(0, Math.ceil((+SEASON.start - Date.now()) / 1000)), on = left > 0;
+  document.querySelectorAll('.countdown').forEach(box => {
+    box.hidden = !on; if (!on) return;
+    if (!box.children.length) {
+      const g = el('div', 'clock'); g.setAttribute('role', 'timer');
+      g.append(...['días', 'horas', 'min', 'seg'].map(u => { const c = el('div'); c.append(el('b'), el('span', '', u)); return c; }));
+      box.append(el('h2', '', `La ${SEASON.name} empieza en`), g);
+    }
+    [Math.floor(left / 86400), Math.floor(left / 3600) % 24, Math.floor(left / 60) % 60, left % 60].forEach((v, i) => { const b = box.querySelectorAll('b')[i], s = i ? String(v).padStart(2, '0') : String(v); if (b.textContent !== s) b.textContent = s; });
+    box.querySelector('span').textContent = left >= 86400 && left < 172800 ? 'día' : 'días';
+  });
+  if (waiting && !on) { waiting = false; if (db?.status === 'ready') { render(); toast(`¡Empieza la ${SEASON.name}! A comer.`); } }
+}
+setInterval(countdown, 1000); countdown();
 
 const TABS = ['inicio', 'ranking', 'mis-datos'];
 function showTab() {
@@ -170,18 +210,20 @@ function render() {
   const others = all.filter(r => r.slot !== db.me), rival = others[0].n, lead = join(others.filter(r => r.n === rival).map(r => r.slot));
   $('#account').replaceChildren(avatar(db.me)); $('#account').setAttribute('aria-label', `Tu cuenta: ${db.me}`);
   $('#menu-av').replaceChildren(avatar(db.me)); sign($('#menu-name'), db.me).textContent = db.me; $('#menu-n').textContent = tacos(mine);
-  $('#gap').textContent = !mine && !rival ? `Nadie ha empezado la ${SEASON.name}. Estrénala tú.` : `Llevas ${mine}. ` + (mine > rival ? `Vas primero, con ${mine - rival} de ventaja.` : mine === rival ? `Empate en cabeza con ${lead}.` : `Te faltan ${rival - mine} para pillar a ${lead}.`);
+  const pre = !started();
+  $('#gap').textContent = pre ? 'Los tacos de antes salen aquí, pero no suman en el ranking.' : !mine && !rival ? `Nadie ha empezado la ${SEASON.name}. Estrénala tú.` : `Llevas ${mine}. ` + (mine > rival ? `Vas primero, con ${mine - rival} de ventaja.` : mine === rival ? `Empate en cabeza con ${lead}.` : `Te faltan ${rival - mine} para pillar a ${lead}.`);
   renderFeed();
   $('#season').textContent = SEASON.name; renderLeague(season);
   $('#me').textContent = `Tacos de ${db.me}`; $('#count').textContent = mine; $('#count').setAttribute('aria-label', tacos(mine));
-  $('#place').textContent = `Vas ${1 + all.filter(r => r.n > mine).length}.º de ${all.length} en la ${SEASON.name}`;
+  $('#pre-warn').hidden = !pre;
+  $('#place').textContent = pre ? `La ${SEASON.name} empieza el ${SEASON.start.toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })}` : `Vas ${1 + all.filter(r => r.n > mine).length}.º de ${all.length} en la ${SEASON.name}`;
   const counts = MENU.map(m => ({ m, n: own.filter(t => t.taco === m.id).length })).sort((a, b) => b.n - a.n);
   $('#own').replaceChildren(...counts.map(({ m, n }) => {
     const tr = el('tr'), h = el('th', '', m.name), td = el('td', n ? '' : 'zero', n); h.scope = 'row';
     const tag = !mine || counts[0].n === counts.at(-1).n ? '' : n === counts[0].n ? 'El que más' : n === counts.at(-1).n && counts.at(-2).n > n ? 'El que menos' : '';
     if (tag) h.append(el('small', '', tag)); tr.append(h, td); return tr;
   }));
-  renderCalendar(own);
+  renderCalendar(db.tacos.filter(t => t.slot === db.me));
   $('#mode').textContent = store.shared ? '' : 'Modo prueba: solo se guarda en este móvil.';
   showTab();
 }
@@ -226,7 +268,7 @@ f.onsubmit = async e => {
   sending = true; $('#send').disabled = true; $('#send').textContent = 'Subiendo…'; err.textContent = '';
   try {
     await store.addTaco({ taco: m.id, price: m.price ?? Number(f.price.value), note: f.note.value.trim(), company: new FormData(f).getAll('company'), guest: f.guest.value.trim(), img });
-    $('#dlg-taco').close(); location.hash = 'inicio'; scrollTo(0, 0); navigator.vibrate?.(60); toast('Taco sumado');
+    $('#dlg-taco').close(); location.hash = 'inicio'; scrollTo(0, 0); navigator.vibrate?.(60); toast(started() ? 'Taco sumado' : 'Taco subido. Aún no suma.');
   } catch (x) { console.error(x); err.textContent = store.shared ? 'No se ha podido subir. Vuelve a intentarlo.' : 'No cabe en este móvil. El modo prueba guarda pocas fotos.'; }
   finally { sending = false; $('#send').disabled = false; $('#send').textContent = 'Sumar taco'; }
 };
