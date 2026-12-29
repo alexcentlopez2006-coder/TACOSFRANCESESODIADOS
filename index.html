@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tacos Franceses Odiados</title>
+<meta name="description" content="Cuántos tacos franceses nos hemos comido y cuánto nos odiamos por ello.">
+<meta name="theme-color" content="#17130f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="crown" viewBox="0 0 100 70"><path d="M12 60 5 18l24 18L48 6l20 29 27-19-9 44Z" fill="currentColor" stroke="#17130f" stroke-width="6" stroke-linejoin="round"/><circle cx="5" cy="16" r="5" fill="#17130f"/><circle cx="48" cy="6" r="5" fill="#17130f"/><circle cx="95" cy="14" r="5" fill="#17130f"/></symbol>
+  <symbol id="splat" viewBox="0 0 120 80" preserveAspectRatio="none"><path d="M8 24 22 20 14 11l22 3L42 4l14 6L72 2l6 9 22-5-6 11 20 3-10 9 14 9-12 7 10 12-16 1 2 13-18-4-8 11-14-7-16 9-6-9-20 5 4-11-20-1 9-11L2 44l12-6Z" fill="#17130f"/></symbol>
+</svg>
+
+<header class="wall">
+  <h1 class="tag">
+    <svg class="crown" aria-hidden="true"><use href="#crown"/></svg>
+    <span class="bubble b1">Tacos</span>
+    <span class="bubble b2">Odiados</span>
+    <svg class="drips" viewBox="0 0 300 50" aria-hidden="true"><g stroke="#17130f" stroke-width="15" stroke-linecap="round"><path d="M42 0v26M128 0v12M236 0v32M254 0v12"/></g><g stroke="#e5383b" stroke-width="7" stroke-linecap="round"><path d="M42-5v31M128-5v17M236-5v37M254-5v17"/></g></svg>
+  </h1>
+  <p class="shame" id="shame"></p>
+  <button class="big" id="add" type="button">Me he comido un taco</button>
+</header>
+
+<main>
+  <section aria-labelledby="h-rank">
+    <div class="head"><h2 id="h-rank">Ranking</h2>
+      <div class="seg" id="mode" role="group" aria-label="Ordenar por"><button type="button" data-v="tacos">Tacos</button><button type="button" data-v="hate">Odio</button></div>
+    </div>
+    <div class="periods" id="period" role="group" aria-label="Periodo"><button type="button" data-v="week">Semana</button><button type="button" data-v="month">Mes</button><button type="button" data-v="year">Año</button><button type="button" data-v="all">Siempre</button></div>
+    <ol class="rank" id="rank"></ol>
+    <button class="link" id="people" type="button">Añadir o quitar gente</button>
+  </section>
+  <section aria-labelledby="h-stats"><h2 id="h-stats">La cuenta</h2><dl class="bill" id="bill"></dl></section>
+  <section aria-labelledby="h-feed"><h2 id="h-feed">Últimos caídos</h2><ul class="feed" id="feed"></ul></section>
+</main>
+
+<dialog id="dlg-taco" aria-labelledby="t-taco"><form id="f-taco">
+  <div class="dtop"><h2 id="t-taco">¿Qué ha caído?</h2><button class="x" type="button" data-close aria-label="Cerrar">×</button></div>
+  <fieldset><legend>Quién</legend><div class="chips" id="who"></div></fieldset>
+  <fieldset><legend>Taco</legend><div class="menu" id="menu"></div></fieldset>
+  <label class="row" id="price-row" hidden>Precio (€)<input name="price" type="number" inputmode="decimal" min="0" max="99" step="0.01" value="9"></label>
+  <label class="hate" for="hate">Cuánto te odias ahora mismo <output id="hate-out"></output></label>
+  <input id="hate" name="hate" type="range" min="1" max="10" value="5">
+  <label class="row">Cuándo<input name="at" type="datetime-local" required></label>
+  <label class="row">Últimas palabras<input name="note" maxlength="120" placeholder="Opcional" autocomplete="off"></label>
+  <button class="big" type="submit">Apuntar taco</button>
+</form></dialog>
+
+<dialog id="dlg-people" aria-labelledby="t-people">
+  <div class="dtop"><h2 id="t-people">La mesa</h2><button class="x" type="button" data-close aria-label="Cerrar">×</button></div>
+  <ul class="plist" id="plist"></ul>
+  <form id="f-person" class="addp"><label for="pname">Nombre</label><div><input id="pname" maxlength="18" required autocomplete="off"><button type="submit">Añadir</button></div><p id="perr" role="alert"></p></form>
+</dialog>
+<div id="toast" role="status"><span></span><button type="button">Deshacer</button></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
