@@ -5,5 +5,9 @@ export default {
   title: 'El taco del descubrimiento',
   text: 'El primero de todos. El día que descubrimos el sitio.',
   date: '',
-  photos: [],
+  photos: [
+    { src: 'fotos/hugo.jpg', pov: 'HUGO' },
+    { src: 'fotos/enrique.jpg', pov: 'ENRIQUE' },
+    { src: 'fotos/cent.jpg', pov: 'CENT' },
+  ],
 };

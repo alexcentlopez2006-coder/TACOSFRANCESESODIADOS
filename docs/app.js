@@ -51,7 +51,7 @@ const attempt = p => p.catch(e => { console.error(e); toast('No se ha podido gua
 function album(photos, alt) {
   const box = el('div', 'album'), strip = el('div', 'strip'), n = el('span', 'num');
   strip.tabIndex = 0; strip.setAttribute('aria-label', `${alt}: ${photos.length} fotos`);
-  strip.append(...photos.map((src, i) => { const f = el('div'), im = el('img', 'ph'); im.src = src; im.loading = i ? 'lazy' : 'eager'; im.alt = `${alt}, foto ${i + 1}`; f.append(im); return f; }));
+  strip.append(...photos.map(({ src, pov }, i) => { const f = el('div'), im = el('img', 'ph'); im.src = src; im.loading = i ? 'lazy' : 'eager'; im.alt = `${alt}, POV de ${pov}`; const tag = el('p', 'pov', 'POV de '); tag.append(sign(el('b', '', pov), pov)); f.append(im, tag); return f; }));
   box.append(strip); if (photos.length < 2) return box;
   const at = () => Math.round(strip.scrollLeft / (strip.clientWidth || 1)), dots = el('div', 'dots'), arrow = (cls, txt, label, d) => { const b = el('button', 'arrow ' + cls, txt); b.type = 'button'; b.setAttribute('aria-label', label); b.onclick = () => slide(strip, d); return b; };
   const prev = arrow('prev', '‹', 'Foto anterior', -1), next = arrow('next', '›', 'Foto siguiente', 1);
