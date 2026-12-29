@@ -132,7 +132,7 @@ def build(mini, name, file):
   hexa = lambda s: tuple(int(s[i:i+2], 16)/255 for i in (0, 2, 4)) + (1,)
   if not mini: fb.font['COLR'] = buildCOLR(colr, version=0)
   if not mini: fb.font['CPAL'] = buildCPAL([[hexa(c) for c in ('17120f', 'ffffff', 'f04a62', 'f9708c', 'cf2239')]])
-  out = Path(__file__).parent.parent / 'public/fonts' / file; fb.font.flavor = 'woff2'; fb.save(out); print(out, out.stat().st_size)
+  out = Path(__file__).parent.parent / 'docs/fonts' / file; fb.font.flavor = 'woff2'; fb.save(out); print(out, out.stat().st_size)
 
 build(False, 'Odiados', 'odiados.woff2')
 build(True, 'Odiados Mini', 'odiados-mini.woff2')
