@@ -19,7 +19,8 @@ Si alguien olvida su PIN o coge el perfil equivocado: mira el `uid` en `profiles
 
 - `firestore.rules`: lo que impide sumar a otro, borrar o subir sin foto.
 - `public/store.js`: datos. Sin configuración de Firebase funciona en modo prueba, solo en ese móvil.
-- `public/app.js`: pantallas y carta (`MENU`).
+- `public/app.js`: pantallas (Inicio, Ranking, Mis datos) y carta (`MENU`).
+- `public/season.js`: nombre y fechas de la temporada que cuenta.
 - `public/vendor/firebase.js`: SDK de Firebase empaquetado. Fuentes Chango y Rubik (SIL OFL).
 - Las fotos se comprimen y se guardan en Firestore, porque Firebase Storage pide el plan de pago.
 

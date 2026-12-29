@@ -1,4 +1,5 @@
 import * as store from './store.js';
+import SEASON from './season.js';
 
 // Carta sacada del vídeo del local. Los ids también están en firestore.rules.
 const MENU = [
@@ -15,23 +16,20 @@ const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls)
 const eur = n => n.toLocaleString('es-ES', { style: 'currency', currency: 'EUR', minimumFractionDigits: n % 1 ? 2 : 0 });
 const tacos = n => `${n} ${n === 1 ? 'taco' : 'tacos'}`;
 const nameOf = id => MENU.find(m => m.id === id)?.name ?? 'Taco';
-const when = t => new Date(t).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const when = t => new Date(t).toLocaleString('es-ES', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 const crown = () => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), u = document.createElementNS(s.namespaceURI, 'use'); s.setAttribute('class', 'crown'); s.setAttribute('aria-hidden', 'true'); u.setAttribute('href', '#crown'); s.append(u); return s; };
 
 // Color y siglas de cada uno.
 const LOOK = { CENT: ['C', '#ff7a9c'], S3: ['S3', '#ffd35c'], FERGS: ['F', '#6fe3ea'], HUGO: ['H', '#93e672'], ENRIQUE: ['E', '#c0a6ff'] };
 const avatar = slot => { const a = el('span', 'av', LOOK[slot][0]); a.style.setProperty('--c', LOOK[slot][1]); a.setAttribute('aria-hidden', 'true'); return a; };
 
-let db, picked = null, period = 'all', shown = 12, img = null, reading = 0, sending = false;
+let db, picked = null, shown = 10, img = null, reading = 0, sending = false;
 
-function since(p) {
-  const n = new Date(), d = new Date(n.getFullYear(), n.getMonth(), n.getDate());
-  if (p === 'week') { d.setDate(d.getDate() - (d.getDay() + 6) % 7); return +d; }
-  if (p === 'month') return +new Date(n.getFullYear(), n.getMonth(), 1);
-  if (p === 'year') return +new Date(n.getFullYear(), 0, 1);
-  return -Infinity;
-}
+const inSeason = () => db.tacos.filter(t => t.at >= +SEASON.start && t.at < +SEASON.end);
 const table = list => store.SLOTS.map(slot => ({ slot, n: list.filter(t => t.slot === slot).length })).sort((a, b) => b.n - a.n);
+const newest = list => [...list].sort((a, b) => b.at - a.at);
+const join = l => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + (/^i/i.test(l.at(-1)) ? ' e ' : ' y ') + l.at(-1);
+const withWho = t => { const l = [...(t.company ?? []), ...(t.guest ? [t.guest] : [])]; return l.length ? 'Con ' + join(l) : ''; };
 
 // Las fotos se piden solo al acercarse a la pantalla.
 const seen = new IntersectionObserver(es => es.forEach(e => {
@@ -42,33 +40,107 @@ async function load(node, id) {
   node.dataset.id = id;
   try { const src = await store.photo(id); if (node.dataset.id === id && src?.startsWith('data:image/jpeg')) node.src = src; } catch { /* queda el hueco oscuro */ }
 }
-const tiles = new Map();
-function tile(t, withName) {
-  const key = t.id + withName;
-  if (!tiles.has(key)) {
-    const b = el('button', 'tile'), i = el('img'), cap = el('span', 'cap');
-    b.type = 'button'; i.alt = ''; i.src = BLANK; i.dataset.id = t.id;
-    cap.append(el('b', '', withName ? t.slot : nameOf(t.taco)), el('span', '', withName ? nameOf(t.taco) : when(t.at)));
-    b.append(i, cap); b.onclick = () => openPhoto(t); seen.observe(i); tiles.set(key, b);
-  }
-  return tiles.get(key);
-}
-const newest = list => [...list].sort((a, b) => b.at - a.at);
+const photoOf = (t, alt = '') => { const i = el('img', 'ph'); i.alt = alt; i.src = BLANK; i.dataset.id = t.id; seen.observe(i); return i; };
+const attempt = p => p.catch(e => { console.error(e); toast('No se ha podido guardar. Mira tu internet.'); });
 
-function openPhoto(t) {
-  const i = $('#big'), txt = $('#big-txt'); i.src = BLANK; i.alt = `${nameOf(t.taco)} de ${t.slot}`; load(i, t.id);
-  txt.replaceChildren(el('h2', '', nameOf(t.taco)), el('p', '', `${t.slot}, ${when(t.at)}`));
-  if (t.note) txt.append(el('p', 'note', t.note));
-  $('#dlg-photo').showModal();
+// Cada publicación se crea una vez y luego solo se actualiza, para no borrar lo que estás escribiendo.
+const posts = new Map();
+function post(t) {
+  if (!posts.has(t.id)) {
+    const n = el('article', 'post'), head = el('button', 'phead'), like = el('button', 'like'), cap = el('div', 'pcap'), form = el('form', 'cform'), inp = el('input'), send = el('button', '', 'Publicar');
+    head.type = like.type = 'button'; head.append(avatar(t.slot), el('span', '', t.slot)); head.onclick = () => openPlayer(t.slot);
+    like.onclick = () => attempt(store.like(t.id, like.getAttribute('aria-pressed') !== 'true'));
+    const bio = el('p'); bio.append(el('b', '', nameOf(t.taco)), t.note ? ` ${t.note}` : '');
+    cap.append(bio); if (withWho(t)) cap.append(el('p', 'soft', withWho(t))); cap.append(el('p', 'soft', when(t.at)));
+    inp.maxLength = 200; inp.placeholder = 'Añade un comentario…'; inp.setAttribute('aria-label', `Comentar el taco de ${t.slot}`); inp.autocomplete = 'off'; inp.enterKeyHint = 'send';
+    form.append(inp, send);
+    form.onsubmit = e => { e.preventDefault(); const text = inp.value.trim(); if (!text) return; inp.value = ''; attempt(store.comment(t.id, text)); };
+    n.append(head, photoOf(t, `${nameOf(t.taco)} de ${t.slot}`), like, cap, el('ul', 'comments'), form);
+    posts.set(t.id, n);
+  }
+  const n = posts.get(t.id), like = n.querySelector('.like'), who = db.likes.filter(l => l.taco === t.id).map(l => l.slot), mine = who.includes(db.me);
+  like.replaceChildren(el('span', '', mine ? '❤️' : '🤍'), who.length ? `Le gusta a ${join(who)}` : 'Me gusta');
+  like.setAttribute('aria-pressed', mine);
+  n.querySelector('.comments').replaceChildren(...db.comments.filter(c => c.taco === t.id).sort((a, b) => a.at - b.at).map(c => {
+    const li = el('li'), p = el('p'); p.append(el('b', '', c.slot), ' ' + c.text); li.append(p);
+    if (c.slot === db.me) { const x = el('button', 'x', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Borrar tu comentario'); x.onclick = () => attempt(store.uncomment(c.id)); li.append(x); }
+    return li;
+  }));
+  return n;
 }
-function openProfile(slot) {
-  const mine = newest(db.tacos.filter(t => t.slot === slot)), c = {};
-  mine.forEach(t => c[t.taco] = (c[t.taco] || 0) + 1);
-  const best = Math.max(0, ...Object.values(c)), fav = MENU.filter(m => c[m.id] === best && best).map(m => m.name).join(' y ');
-  $('#t-profile').textContent = slot; $('#prof-av').replaceChildren(avatar(slot));
-  $('#facts').replaceChildren(...[['Tacos', mine.length], ['Favorito', fav || 'Aún ninguno'], ['Se ha gastado', eur(mine.reduce((s, t) => s + t.price, 0))]].map(([k, v]) => { const d = el('div'); d.append(el('dt', '', k), el('dd', '', v)); return d; }));
-  $('#pwall').replaceChildren(...(mine.length ? mine.map(t => tile(t, false)) : [el('p', 'empty', 'Sin pruebas todavía.')]));
-  $('#dlg-profile').showModal();
+function renderFeed() {
+  const list = newest(db.tacos), show = list.slice(0, shown).map(post), box = $('#feed');
+  [...box.children].forEach(c => { if (!show.includes(c)) c.remove(); });
+  show.forEach((n, i) => { if (box.children[i] !== n) box.insertBefore(n, box.children[i] ?? null); });
+  $('#no-feed').hidden = !!list.length; $('#more').hidden = list.length <= shown;
+}
+
+// Lista de tacos con foto: la usan el ranking (un jugador) y el calendario (un día).
+function openList(slot, title, sub, list) {
+  $('#list-av').replaceChildren(avatar(slot)); $('#t-list').textContent = title; $('#list-sub').textContent = sub;
+  $('#list').replaceChildren(...list.map(t => {
+    const a = el('article', 'entry'); a.append(photoOf(t, `${nameOf(t.taco)} de ${t.slot}`), el('h3', '', nameOf(t.taco)), el('p', 'soft', when(t.at)));
+    if (withWho(t)) a.append(el('p', 'soft', withWho(t)));
+    if (t.note) a.append(el('p', '', t.note)); return a;
+  }));
+  if (!$('#dlg-list').open) $('#dlg-list').showModal(); $('#dlg-list').scrollTop = 0;
+}
+function openPlayer(slot) {
+  const l = newest(inSeason().filter(t => t.slot === slot));
+  openList(slot, slot, l.length ? `${tacos(l.length)} en la ${SEASON.name}, ${eur(l.reduce((s, t) => s + t.price, 0))}` : `Sin tacos en la ${SEASON.name}. De momento.`, l);
+}
+
+function renderLeague(season) {
+  const rows = table(season), max = rows[0].n, hr = el('tr'), th = (c, s) => { const h = el('th', c); h.scope = 'col'; h.append(el('span', '', s)); return h; };
+  hr.append(th('pl', 'Jugador'), ...MENU.map(m => th('tc', m.name)), th('tc tot', 'Total')); $('#lhead').replaceChildren(hr);
+  $('#lbody').replaceChildren(...rows.map(r => {
+    const tr = el('tr'), h = el('th', 'pl'), b = el('button', '', ''), pos = 1 + rows.filter(o => o.n > r.n).length; h.scope = 'row'; b.type = 'button';
+    b.append(el('span', 'pos', pos), avatar(r.slot), el('span', 'name', r.slot)); if (max && r.n === max) { tr.className = 'top'; b.querySelector('.name').append(crown()); }
+    h.append(b); tr.onclick = () => openPlayer(r.slot);
+    tr.append(h, ...MENU.map(m => { const n = season.filter(t => t.slot === r.slot && t.taco === m.id).length; return el('td', n ? '' : 'zero', n); }), el('td', 'tot', r.n)); return tr;
+  }));
+}
+
+const key = d => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+let calKey = '';
+function renderCalendar(mine) {
+  const by = {}; mine.forEach(t => (by[key(new Date(t.at))] ??= []).push(t));
+  const today = key(new Date()), sig = today + db.me + mine.map(t => t.id).join(); if (sig === calKey) return; calKey = sig;
+  const cal = $('#cal'), keep = cal.scrollLeft, first = !cal.children.length, months = [];
+  for (let m = new Date(SEASON.start.getFullYear(), SEASON.start.getMonth(), 1); m < SEASON.end; m = new Date(m.getFullYear(), m.getMonth() + 1, 1)) {
+    const box = el('div', 'month'), grid = el('div', 'days'), title = m.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
+    box.append(el('h3', '', title[0].toUpperCase() + title.slice(1)), grid); box.dataset.m = `${m.getFullYear()}-${m.getMonth()}`;
+    'LMXJVSD'.split('').forEach(d => grid.append(el('span', 'dow', d)));
+    for (let d = new Date(m); d.getMonth() === m.getMonth(); d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) {
+      const l = by[key(d)], c = el(l ? 'button' : 'span', l ? 'day has' : 'day', d.getDate());
+      if (d.getDate() === 1) c.style.gridColumnStart = (d.getDay() + 6) % 7 + 1;
+      if (key(d) === today) c.classList.add('today');
+      if (l) {
+        const full = d.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+        const mark = el('span', 'mark', '🌮' + (l.length > 1 ? l.length : '')); mark.setAttribute('aria-hidden', 'true');
+        c.type = 'button'; c.setAttribute('aria-label', `${full}: ${tacos(l.length)}`); c.append(mark);
+        c.onclick = () => openList(db.me, full[0].toUpperCase() + full.slice(1), tacos(l.length), newest(l));
+      }
+      grid.append(c);
+    }
+    months.push(box);
+  }
+  cal.replaceChildren(...months); if (first) calToday = true; else cal.scrollLeft = keep;
+}
+let calToday = true; // al abrir la pestaña por primera vez, ir al mes de hoy
+const step = n => { const c = $('#cal'); c.scrollTo({ left: (Math.round(c.scrollLeft / c.clientWidth) + n) * c.clientWidth, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); };
+
+const TABS = ['inicio', 'ranking', 'mis-datos'];
+function showTab() {
+  const tab = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : TABS[0], moved = document.body.dataset.tab !== tab;
+  document.body.dataset.tab = tab;
+  document.querySelectorAll('main [data-tab]').forEach(s => { s.hidden = s.dataset.tab !== tab; });
+  document.querySelectorAll('nav a').forEach(a => { if (a.hash === '#' + tab) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  if (moved) scrollTo(0, 0);
+  if (tab === 'mis-datos' && calToday && db?.status === 'ready') {
+    const n = new Date(), i = [...$('#cal').children].findIndex(m => m.dataset.m === `${n.getFullYear()}-${n.getMonth()}`);
+    $('#cal').scrollLeft = Math.max(0, i) * $('#cal').clientWidth; calToday = false;
+  }
 }
 
 function renderPick() {
@@ -92,27 +164,24 @@ function render() {
   $('#account').hidden = db.status !== 'ready';
   if (db.status === 'choose') renderPick(); else picked = null;
   if (db.status !== 'ready') return;
-  const all = table(db.tacos), mine = all.find(r => r.slot === db.me).n, rival = Math.max(...all.filter(r => r.slot !== db.me).map(r => r.n));
-  $('#me').textContent = `Tacos de ${db.me}`;
+  const season = inSeason(), all = table(season), own = newest(season.filter(t => t.slot === db.me)), mine = own.length;
+  const others = all.filter(r => r.slot !== db.me), rival = others[0].n, lead = join(others.filter(r => r.n === rival).map(r => r.slot));
   $('#account').replaceChildren(avatar(db.me)); $('#account').setAttribute('aria-label', `Tu cuenta: ${db.me}`);
   $('#menu-av').replaceChildren(avatar(db.me)); $('#menu-name').textContent = db.me; $('#menu-n').textContent = tacos(mine);
-  $('#count').textContent = mine; $('#count').setAttribute('aria-label', tacos(mine));
-  const lead = all.filter(r => r.n === rival && r.slot !== db.me).map(r => r.slot);
-  $('#gap').textContent = !mine && !rival ? 'Nadie ha empezado. Estrena tú el marcador.' : mine > rival ? `Vas primero, con ${mine - rival} de ventaja` : mine === rival ? `Empate en cabeza con ${lead.join(' y ')}` : `A ${tacos(rival - mine)} de ${lead.join(' y ')}`;
-
-  document.querySelectorAll('#period button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === period));
-  const from = since(period), rows = table(db.tacos.filter(t => t.at >= from)), max = rows[0].n;
-  $('#rank').replaceChildren(...rows.map((r, i) => {
-    const top = max && r.n === max, li = el('li', top ? 'top' : ''), b = el('button'), name = el('span', 'name', r.slot);
-    if (top) name.append(crown());
-    li.style.setProperty('--step', rows.length - 1 - i); // el primero, en el escalón más alto
-    b.type = 'button'; b.onclick = () => openProfile(r.slot);
-    b.append(avatar(r.slot), name, el('span', 'n', r.n)); li.append(b); return li;
+  $('#gap').textContent = !mine && !rival ? `Nadie ha empezado la ${SEASON.name}. Estrénala tú.` : `Llevas ${mine}. ` + (mine > rival ? `Vas primero, con ${mine - rival} de ventaja.` : mine === rival ? `Empate en cabeza con ${lead}.` : `Te faltan ${rival - mine} para pillar a ${lead}.`);
+  renderFeed();
+  $('#season').textContent = SEASON.name; renderLeague(season);
+  $('#me').textContent = `Tacos de ${db.me}`; $('#count').textContent = mine; $('#count').setAttribute('aria-label', tacos(mine));
+  $('#place').textContent = `Vas ${1 + all.filter(r => r.n > mine).length}.º de ${all.length} en la ${SEASON.name}`;
+  const counts = MENU.map(m => ({ m, n: own.filter(t => t.taco === m.id).length })).sort((a, b) => b.n - a.n);
+  $('#own').replaceChildren(...counts.map(({ m, n }) => {
+    const tr = el('tr'), h = el('th', '', m.name), td = el('td', n ? '' : 'zero', n); h.scope = 'row';
+    const tag = !mine || counts[0].n === counts.at(-1).n ? '' : n === counts[0].n ? 'El que más' : n === counts.at(-1).n && counts.at(-2).n > n ? 'El que menos' : '';
+    if (tag) h.append(el('small', '', tag)); tr.append(h, td); return tr;
   }));
-  const list = newest(db.tacos);
-  $('#wall').replaceChildren(...(list.length ? list.slice(0, shown).map(t => tile(t, true)) : [el('p', 'empty', 'Aquí saldrán las fotos. Sin foto no hay taco.')]));
-  $('#more').hidden = list.length <= shown;
+  renderCalendar(own);
   $('#mode').textContent = store.shared ? '' : 'Modo prueba: solo se guarda en este móvil.';
+  showTab();
 }
 
 let timer;
@@ -131,6 +200,7 @@ async function shrink(file) {
 }
 
 const f = $('#f-taco');
+const drawCompany = () => $('#company').replaceChildren(...store.SLOTS.filter(s => s !== db.me).map(s => { const l = el('label'), i = el('input'); Object.assign(i, { type: 'checkbox', name: 'company', value: s }); l.append(i, el('span', '', s)); return l; }));
 MENU.forEach(m => {
   const l = el('label'), i = el('input'), t = el('span', 'item');
   Object.assign(i, { type: 'radio', name: 'taco', value: m.id, required: true });
@@ -139,7 +209,7 @@ MENU.forEach(m => {
 const sync = () => { $('#price-row').hidden = f.price.disabled = f.taco.value !== 'otro'; };
 f.addEventListener('change', sync);
 function setPhoto(url, text) { img = url; const p = $('#preview'); p.hidden = !url; if (url) p.src = url; else p.removeAttribute('src'); $('#shot-txt').textContent = text; }
-$('#add').onclick = () => { if (!sending) { f.reset(); reading++; setPhoto(null, 'Haz o elige una foto del taco'); $('#taco-err').textContent = ''; sync(); } $('#dlg-taco').showModal(); $('#dlg-taco').scrollTop = 0; };
+$('#add').onclick = () => { if (!sending) { f.reset(); drawCompany(); reading++; setPhoto(null, 'Haz o elige una foto del taco'); $('#taco-err').textContent = ''; sync(); } $('#dlg-taco').showModal(); $('#dlg-taco').scrollTop = 0; };
 $('#file').onchange = async e => {
   const file = e.target.files[0]; if (!file) return;
   const n = ++reading; $('#taco-err').textContent = ''; setPhoto(null, 'Preparando la foto…');
@@ -153,8 +223,8 @@ f.onsubmit = async e => {
   if (store.shared && !navigator.onLine) { err.textContent = 'No tienes internet. Vuelve a probar cuando tengas.'; return; }
   sending = true; $('#send').disabled = true; $('#send').textContent = 'Subiendo…'; err.textContent = '';
   try {
-    await store.addTaco({ taco: m.id, price: m.price ?? Number(f.price.value), note: f.note.value.trim(), img });
-    $('#dlg-taco').close(); navigator.vibrate?.(60); toast('Taco sumado');
+    await store.addTaco({ taco: m.id, price: m.price ?? Number(f.price.value), note: f.note.value.trim(), company: new FormData(f).getAll('company'), guest: f.guest.value.trim(), img });
+    $('#dlg-taco').close(); location.hash = 'inicio'; scrollTo(0, 0); navigator.vibrate?.(60); toast('Taco sumado');
   } catch (x) { console.error(x); err.textContent = store.shared ? 'No se ha podido subir. Vuelve a intentarlo.' : 'No cabe en este móvil. El modo prueba guarda pocas fotos.'; }
   finally { sending = false; $('#send').disabled = false; $('#send').textContent = 'Sumar taco'; }
 };
@@ -174,11 +244,13 @@ $('#f-pin').onsubmit = async e => {
 };
 $('#f-pin').pin.oninput = e => { if (db.taken.includes(picked) && /^\d{6}$/.test(e.target.value)) $('#f-pin').requestSubmit(); };
 $('#logout').onclick = () => { $('#menu-me').hidePopover(); picked = null; store.logout(); };
-$('#mine').onclick = () => { $('#menu-me').hidePopover(); openProfile(db.me); };
+$('#mine').onclick = () => { $('#menu-me').hidePopover(); location.hash = 'mis-datos'; };
 $('#back').onclick = () => { picked = null; renderPick(); };
 $('#retry').onclick = () => location.reload();
-$('#more').onclick = () => { shown += 12; render(); };
-$('#period').onclick = e => { if (e.target.dataset.v) { period = e.target.dataset.v; render(); } };
+$('#more').onclick = () => { shown += 10; render(); };
+$('#prev').onclick = () => step(-1);
+$('#next').onclick = () => step(1);
+addEventListener('hashchange', () => db && showTab());
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
 document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d) d.close(); }));
 document.addEventListener('visibilitychange', () => { if (!document.hidden && db) render(); });

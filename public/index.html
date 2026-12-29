@@ -34,30 +34,37 @@
     <label class="field first" id="code-row">Código del grupo<input name="code" autocomplete="off" autocapitalize="none" required></label>
     <p class="err" id="pin-err" role="alert"></p><button class="cta" type="submit" id="pin-go"></button></form>
 
-  <div class="only ready">
-    <section class="mine"><p class="me" id="me"></p><p class="count" id="count"></p><p class="gap" id="gap"></p>
-      <button class="cta" id="add" type="button">Me he comido un taco</button></section>
-    <section><h2>Ranking</h2>
-      <div class="periods" id="period" role="group" aria-label="Periodo"><button type="button" data-v="week">Semana</button><button type="button" data-v="month">Mes</button><button type="button" data-v="year">Año</button><button type="button" data-v="all">Siempre</button></div>
-      <div class="stairs"><svg class="rail" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M4 97 96 5"/></svg><ol class="rank" id="rank"></ol></div></section>
-    <section><h2>Las pruebas</h2><div class="wall" id="wall"></div><button class="quiet" id="more" type="button">Ver más</button></section>
-    <footer><p id="mode"></p></footer>
+  <div class="only ready" data-tab="inicio">
+    <section><button class="cta" id="add" type="button">Me he comido un taco</button><p class="gap" id="gap"></p></section>
+    <section><h2 class="vh">Últimos tacos</h2><div id="feed"></div><p class="empty" id="no-feed">Aún no hay tacos. El primero que suba uno estrena esto.</p><button class="quiet" id="more" type="button">Ver más</button></section>
   </div>
+  <div class="only ready" data-tab="ranking">
+    <section><h2 class="big-title" id="season"></h2><p class="soft">Toca a un jugador para ver sus tacos.</p>
+      <table class="league"><thead id="lhead"></thead><tbody id="lbody"></tbody></table></section>
+  </div>
+  <div class="only ready" data-tab="mis-datos">
+    <section class="mine"><p class="me" id="me"></p><p class="count" id="count"></p><p class="gap" id="place"></p></section>
+    <section><h2>Tus tacos, de más a menos</h2><table class="own"><thead><tr><th scope="col">Taco</th><th scope="col">Veces</th></tr></thead><tbody id="own"></tbody></table></section>
+    <section><div class="calhead"><h2>Tu calendario</h2><div><button class="arrow" id="prev" type="button" aria-label="Mes anterior">‹</button><button class="arrow" id="next" type="button" aria-label="Mes siguiente">›</button></div></div><div class="cal" id="cal" tabindex="0" aria-label="Calendario de tacos"></div></section>
+  </div>
+  <p class="only ready soft foot" id="mode"></p>
 </main>
 
-<div id="menu-me" popover><span id="menu-av"></span><p class="mname" id="menu-name"></p><p class="soft" id="menu-n"></p><button type="button" id="mine">Ver mi perfil</button><button type="button" id="logout">Cerrar sesión</button></div>
+<nav class="only ready" aria-label="Secciones"><a href="#inicio"><span aria-hidden="true">🏠</span>Inicio</a><a href="#ranking"><span aria-hidden="true">🏆</span>Ranking</a><a href="#mis-datos"><span aria-hidden="true">🌮</span>Mis datos</a></nav>
+<div id="menu-me" popover><span id="menu-av"></span><p class="mname" id="menu-name"></p><p class="soft" id="menu-n"></p><button type="button" id="mine">Mis datos</button><button type="button" id="logout">Cerrar sesión</button></div>
 <dialog id="dlg-taco" aria-labelledby="t-taco"><form id="f-taco">
   <div class="dtop"><h2 id="t-taco">Enseña la prueba</h2><button class="x" type="button" data-close aria-label="Cerrar">×</button></div>
   <label class="shot"><input id="file" type="file" accept="image/*"><img id="preview" alt="Tu foto del taco" hidden><span id="shot-txt">Haz o elige una foto del taco</span></label>
   <fieldset><legend>¿Cuál te has comido?</legend><div class="menu" id="menu"></div></fieldset>
   <label class="field" id="price-row" hidden>Precio (€)<input name="price" type="number" inputmode="decimal" min="0.01" max="99" step="0.01" required></label>
+  <fieldset><legend>¿Con quién?</legend><div class="chips" id="company"></div></fieldset>
+  <label class="field">Alguien más<input name="guest" maxlength="40" placeholder="Opcional" autocomplete="off"></label>
   <label class="field">Comentario<input name="note" maxlength="120" placeholder="Opcional" autocomplete="off"></label>
-  <p class="warn">Una vez sumado, no se puede borrar.</p>
+  <p class="warn">Se guarda con la fecha y la hora de ahora. Una vez sumado, no se puede borrar.</p>
   <p class="err" id="taco-err" role="alert"></p>
   <button class="cta" type="submit" id="send">Sumar taco</button>
 </form></dialog>
-<dialog id="dlg-profile" aria-labelledby="t-profile"><div class="dtop"><div class="who"><span id="prof-av"></span><h2 id="t-profile"></h2></div><button class="x" type="button" data-close aria-label="Cerrar">×</button></div><dl id="facts"></dl><div class="wall" id="pwall"></div></dialog>
-<dialog id="dlg-photo" aria-label="Foto del taco"><button class="x" type="button" data-close aria-label="Cerrar">×</button><img id="big" alt=""><div id="big-txt"></div></dialog>
+<dialog id="dlg-list" aria-labelledby="t-list"><div class="dtop"><div class="who"><span id="list-av"></span><h2 id="t-list"></h2></div><button class="x" type="button" data-close aria-label="Cerrar">×</button></div><p class="soft" id="list-sub"></p><div id="list"></div></dialog>
 <div id="toast" role="status"></div>
 <script type="module" src="app.js"></script>
 </body>

@@ -29,14 +29,38 @@ service cloud.firestore {
     match /tacos/{id} {
       allow read: if member();
       allow create: if member()
-        && request.resource.data.keys().hasOnly(['slot', 'taco', 'price', 'note', 'at'])
+        && request.resource.data.keys().hasOnly(['slot', 'taco', 'price', 'note', 'company', 'guest', 'at'])
         && request.resource.data.slot == mySlot()
         && request.resource.data.taco in ['rabat', 'tartuffo', 'bigboss', 'casablanca', 'healthy', 'otro']
         && request.resource.data.price is number && request.resource.data.price > 0 && request.resource.data.price < 100
         && request.resource.data.note is string && request.resource.data.note.size() <= 120
+        && request.resource.data.company is list && request.resource.data.company.size() <= 4
+        && request.resource.data.company.hasOnly(['CENT', 'S3', 'FERGS', 'HUGO', 'ENRIQUE'])
+        && !(request.resource.data.slot in request.resource.data.company)
+        && request.resource.data.guest is string && request.resource.data.guest.size() <= 40
         && request.resource.data.at == request.time
         && !exists(/databases/$(database)/documents/photos/$(id))
         && existsAfter(/databases/$(database)/documents/photos/$(id));
+    }
+    // Me gusta: uno por persona y taco (id = taco_PERFIL). Cada uno pone y quita solo el suyo.
+    match /likes/{id} {
+      allow read: if member();
+      allow create: if member()
+        && request.resource.data.keys().hasOnly(['taco', 'slot'])
+        && request.resource.data.slot == mySlot()
+        && id == request.resource.data.taco + '_' + request.resource.data.slot
+        && exists(/databases/$(database)/documents/tacos/$(request.resource.data.taco));
+      allow delete: if member() && resource.data.slot == mySlot();
+    }
+    match /comments/{id} {
+      allow read: if member();
+      allow create: if member()
+        && request.resource.data.keys().hasOnly(['taco', 'slot', 'text', 'at'])
+        && request.resource.data.slot == mySlot()
+        && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 200
+        && request.resource.data.at == request.time
+        && exists(/databases/$(database)/documents/tacos/$(request.resource.data.taco));
+      allow delete: if member() && resource.data.slot == mySlot();
     }
     match /photos/{id} {
       allow get: if member();
