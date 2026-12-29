@@ -17,7 +17,7 @@ const eur = n => n.toLocaleString('es-ES', { style: 'currency', currency: 'EUR',
 const tacos = n => `${n} ${n === 1 ? 'taco' : 'tacos'}`;
 const nameOf = id => MENU.find(m => m.id === id)?.name ?? 'Taco';
 const when = t => new Date(t).toLocaleString('es-ES', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-const crown = () => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), u = document.createElementNS(s.namespaceURI, 'use'); s.setAttribute('class', 'crown'); s.setAttribute('aria-hidden', 'true'); u.setAttribute('href', '#crown'); s.append(u); return s; };
+const icon = (id, cls = 'ico') => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), u = document.createElementNS(s.namespaceURI, 'use'); s.setAttribute('class', cls); s.setAttribute('aria-hidden', 'true'); u.setAttribute('href', '#' + id); s.append(u); return s; };
 
 // Color y siglas de cada uno.
 const LOOK = { CENT: 'C', S3: 'S3', FERGS: 'F', HUGO: 'H', ENRIQUE: 'E' };
@@ -61,7 +61,7 @@ function post(t) {
     posts.set(t.id, n);
   }
   const n = posts.get(t.id), like = n.querySelector('.like'), who = db.likes.filter(l => l.taco === t.id).map(l => l.slot), mine = who.includes(db.me);
-  like.replaceChildren(el('span', '', mine ? '❤️' : '🤍'), who.length ? `Le gusta a ${join(who)}` : 'Me gusta');
+  like.replaceChildren(icon(mine ? 'i-si' : 'i-no'), who.length ? `Le gusta a ${join(who)}` : 'Me gusta');
   like.setAttribute('aria-pressed', mine);
   n.querySelector('.comments').replaceChildren(...db.comments.filter(c => c.taco === t.id).sort((a, b) => a.at - b.at).map(c => {
     const li = el('li'), p = el('p'); p.append(el('b', '', c.slot), ' ' + c.text); li.append(p);
@@ -97,7 +97,7 @@ function renderLeague(season) {
   hr.append(th('pl', 'Jugador'), ...MENU.map(m => th('tc', m.name)), th('tc tot', 'Total')); $('#lhead').replaceChildren(hr);
   $('#lbody').replaceChildren(...rows.map(r => {
     const tr = el('tr'), h = el('th', 'pl'), b = el('button', '', ''), pos = 1 + rows.filter(o => o.n > r.n).length; h.scope = 'row'; b.type = 'button';
-    b.append(el('span', 'pos', pos), sign(el('span', 'name', r.slot), r.slot)); if (max && r.n === max) { tr.className = 'top'; b.querySelector('.name').append(crown()); }
+    b.append(el('span', 'pos', pos), sign(el('span', 'name', r.slot), r.slot)); if (max && r.n === max) { tr.className = 'top'; b.querySelector('.name').append(icon('crown', 'crown')); }
     h.append(b); tr.onclick = () => openPlayer(r.slot);
     tr.append(h, ...MENU.map(m => { const n = season.filter(t => t.slot === r.slot && t.taco === m.id).length; return el('td', n ? '' : 'zero', n); }), el('td', 'tot', r.n)); return tr;
   }));
@@ -119,7 +119,7 @@ function renderCalendar(mine) {
       if (key(d) === today) c.classList.add('today');
       if (l) {
         const full = d.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-        const mark = el('span', 'mark', '🌮' + (l.length > 1 ? l.length : '')); mark.setAttribute('aria-hidden', 'true');
+        const mark = el('span', 'mark'); mark.append(icon('i-taco'), l.length > 1 ? `x${l.length}` : ''); mark.setAttribute('aria-hidden', 'true');
         c.type = 'button'; c.setAttribute('aria-label', `${full}: ${tacos(l.length)}`); c.append(mark);
         c.onclick = () => openList(db.me, full[0].toUpperCase() + full.slice(1), tacos(l.length), newest(l));
       }
