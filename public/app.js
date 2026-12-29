@@ -20,8 +20,10 @@ const when = t => new Date(t).toLocaleString('es-ES', { day: 'numeric', month: '
 const crown = () => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), u = document.createElementNS(s.namespaceURI, 'use'); s.setAttribute('class', 'crown'); s.setAttribute('aria-hidden', 'true'); u.setAttribute('href', '#crown'); s.append(u); return s; };
 
 // Color y siglas de cada uno.
-const LOOK = { CENT: ['C', '#ff7a9c'], S3: ['S3', '#ffd35c'], FERGS: ['F', '#6fe3ea'], HUGO: ['H', '#93e672'], ENRIQUE: ['E', '#c0a6ff'] };
-const avatar = slot => { const a = el('span', 'av', LOOK[slot][0]); a.style.setProperty('--c', LOOK[slot][1]); a.setAttribute('aria-hidden', 'true'); return a; };
+const LOOK = { CENT: 'C', S3: 'S3', FERGS: 'F', HUGO: 'H', ENRIQUE: 'E' };
+// Marca un texto con la firma (el color) de cada uno.
+const sign = (n, slot) => { if (slot) n.dataset.p = slot; else delete n.dataset.p; return n; };
+const avatar = slot => { const a = sign(el('span', 'av', LOOK[slot]), slot); a.setAttribute('aria-hidden', 'true'); return a; };
 
 let db, picked = null, shown = 10, img = null, reading = 0, sending = false;
 
@@ -48,7 +50,7 @@ const posts = new Map();
 function post(t) {
   if (!posts.has(t.id)) {
     const n = el('article', 'post'), head = el('button', 'phead'), like = el('button', 'like'), cap = el('div', 'pcap'), form = el('form', 'cform'), inp = el('input'), send = el('button', '', 'Publicar');
-    head.type = like.type = 'button'; head.append(avatar(t.slot), el('span', '', t.slot)); head.onclick = () => openPlayer(t.slot);
+    head.type = like.type = 'button'; head.append(avatar(t.slot), sign(el('span', '', t.slot), t.slot)); head.onclick = () => openPlayer(t.slot);
     like.onclick = () => attempt(store.like(t.id, like.getAttribute('aria-pressed') !== 'true'));
     const bio = el('p'); bio.append(el('b', '', nameOf(t.taco)), t.note ? ` ${t.note}` : '');
     cap.append(bio); if (withWho(t)) cap.append(el('p', 'soft', withWho(t))); cap.append(el('p', 'soft', when(t.at)));
@@ -77,7 +79,7 @@ function renderFeed() {
 
 // Lista de tacos con foto: la usan el ranking (un jugador) y el calendario (un día).
 function openList(slot, title, sub, list) {
-  $('#list-av').replaceChildren(avatar(slot)); $('#t-list').textContent = title; $('#list-sub').textContent = sub;
+  $('#list-av').replaceChildren(avatar(slot)); sign($('#t-list'), title === slot && slot).textContent = title; $('#list-sub').textContent = sub;
   $('#list').replaceChildren(...list.map(t => {
     const a = el('article', 'entry'); a.append(photoOf(t, `${nameOf(t.taco)} de ${t.slot}`), el('h3', '', nameOf(t.taco)), el('p', 'soft', when(t.at)));
     if (withWho(t)) a.append(el('p', 'soft', withWho(t)));
@@ -95,7 +97,7 @@ function renderLeague(season) {
   hr.append(th('pl', 'Jugador'), ...MENU.map(m => th('tc', m.name)), th('tc tot', 'Total')); $('#lhead').replaceChildren(hr);
   $('#lbody').replaceChildren(...rows.map(r => {
     const tr = el('tr'), h = el('th', 'pl'), b = el('button', '', ''), pos = 1 + rows.filter(o => o.n > r.n).length; h.scope = 'row'; b.type = 'button';
-    b.append(el('span', 'pos', pos), avatar(r.slot), el('span', 'name', r.slot)); if (max && r.n === max) { tr.className = 'top'; b.querySelector('.name').append(crown()); }
+    b.append(el('span', 'pos', pos), sign(el('span', 'name', r.slot), r.slot)); if (max && r.n === max) { tr.className = 'top'; b.querySelector('.name').append(crown()); }
     h.append(b); tr.onclick = () => openPlayer(r.slot);
     tr.append(h, ...MENU.map(m => { const n = season.filter(t => t.slot === r.slot && t.taco === m.id).length; return el('td', n ? '' : 'zero', n); }), el('td', 'tot', r.n)); return tr;
   }));
@@ -148,12 +150,12 @@ function renderPick() {
   $('#pick-help').textContent = store.shared ? '' : 'Modo prueba: solo se guarda en este móvil.';
   $('#slots').replaceChildren(...store.SLOTS.map(s => {
     const b = el('button'); b.type = 'button';
-    b.append(avatar(s), el('span', '', s)); if (!db.taken.includes(s)) b.append(el('small', '', 'Sin estrenar'));
+    b.append(avatar(s), sign(el('span', '', s), s)); if (!db.taken.includes(s)) b.append(el('small', '', 'Sin estrenar'));
     b.onclick = () => { picked = s; $('#f-pin').reset(); $('#pin-err').textContent = ''; renderPick(); $('#f-pin').pin.focus(); }; return b;
   }));
   if (!picked) return;
   const first = !db.taken.includes(picked), g = $('#f-pin');
-  $('#pin-av').replaceChildren(avatar(picked)); $('#pin-title').textContent = picked;
+  $('#pin-av').replaceChildren(avatar(picked)); sign($('#pin-title'), picked).textContent = picked;
   $('#pin-help').textContent = first ? 'Primera vez: inventa tu PIN. Lo necesitarás para entrar.' : 'Mete tu PIN para entrar.';
   g.querySelectorAll('.first').forEach(l => { l.hidden = l.querySelector('input').disabled = !first || (l.id === 'code-row' && !store.shared); });
   $('#pin-go').textContent = first ? 'Crear mi PIN' : 'Entrar';
@@ -167,7 +169,7 @@ function render() {
   const season = inSeason(), all = table(season), own = newest(season.filter(t => t.slot === db.me)), mine = own.length;
   const others = all.filter(r => r.slot !== db.me), rival = others[0].n, lead = join(others.filter(r => r.n === rival).map(r => r.slot));
   $('#account').replaceChildren(avatar(db.me)); $('#account').setAttribute('aria-label', `Tu cuenta: ${db.me}`);
-  $('#menu-av').replaceChildren(avatar(db.me)); $('#menu-name').textContent = db.me; $('#menu-n').textContent = tacos(mine);
+  $('#menu-av').replaceChildren(avatar(db.me)); sign($('#menu-name'), db.me).textContent = db.me; $('#menu-n').textContent = tacos(mine);
   $('#gap').textContent = !mine && !rival ? `Nadie ha empezado la ${SEASON.name}. Estrénala tú.` : `Llevas ${mine}. ` + (mine > rival ? `Vas primero, con ${mine - rival} de ventaja.` : mine === rival ? `Empate en cabeza con ${lead}.` : `Te faltan ${rival - mine} para pillar a ${lead}.`);
   renderFeed();
   $('#season').textContent = SEASON.name; renderLeague(season);
@@ -200,7 +202,7 @@ async function shrink(file) {
 }
 
 const f = $('#f-taco');
-const drawCompany = () => $('#company').replaceChildren(...store.SLOTS.filter(s => s !== db.me).map(s => { const l = el('label'), i = el('input'); Object.assign(i, { type: 'checkbox', name: 'company', value: s }); l.append(i, el('span', '', s)); return l; }));
+const drawCompany = () => $('#company').replaceChildren(...store.SLOTS.filter(s => s !== db.me).map(s => { const l = el('label'), i = el('input'); Object.assign(i, { type: 'checkbox', name: 'company', value: s }); l.append(i, sign(el('span', '', s), s)); return l; }));
 MENU.forEach(m => {
   const l = el('label'), i = el('input'), t = el('span', 'item');
   Object.assign(i, { type: 'radio', name: 'taco', value: m.id, required: true });
