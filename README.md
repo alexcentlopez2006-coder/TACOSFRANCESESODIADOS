@@ -23,7 +23,7 @@ Si alguien olvida su PIN o coge el perfil equivocado: mira el `uid` en `profiles
 - `docs/app.js`: pantallas (Inicio, Ranking, Mis datos) y carta (`MENU`).
 - `tools/fuente.py`: genera la letra de grafiti (`docs/fonts/odiados*.woff2`).
 - `docs/season.js`: nombre y fechas de la temporada que cuenta.
-- `docs/vendor/firebase.js`: SDK de Firebase empaquetado. Fuentes Chango y Rubik (SIL OFL).
+- `docs/vendor/firebase.js`: SDK de Firebase empaquetado. Fuente Rubik (SIL OFL).
 - Las fotos se comprimen y se guardan en Firestore, porque Firebase Storage pide el plan de pago.
 
 Probar en local: `cd docs && python3 -m http.server`.
