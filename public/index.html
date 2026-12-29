@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tacos Franceses Odiados</title>
+<meta name="description" content="Quién se come más tacos franceses. Con pruebas.">
+<meta name="theme-color" content="#141216">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/tilt-neon.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body data-status="loading">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="crown" viewBox="0 0 100 76"><path d="M16 66 7 20l23 19L48 9l20 30 25-19-9 46Z" fill="none" stroke="currentColor" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/></symbol></svg>
+<header>
+  <svg class="led" viewBox="0 0 400 120" preserveAspectRatio="none" aria-hidden="true"><path class="spill" d="M0 34 82 72 292 22 400 48V0H0Z"/><path class="tube" d="M-10 29 82 72 292 22 410 50"/></svg>
+  <h1>Tacos<br>Odiados</h1>
+</header>
+<main>
+  <p class="only loading" role="status">Encendiendo los neones…</p>
+  <section class="only error"><h2>No hay conexión con la base de datos</h2><p>Mira tu internet y vuelve a probar.</p><button class="cta" type="button" id="retry">Reintentar</button></section>
+  <section class="only login"><h2>Quién se come más</h2><p>Entra con tu cuenta para que nadie pueda sumar tacos en tu nombre.</p><button class="cta" type="button" id="login">Entrar con Google</button><p class="err" id="login-err" role="alert"></p></section>
+  <form class="only choose" id="f-choose"><h2>¿Quién eres?</h2><p id="choose-help"></p>
+    <fieldset><legend class="vh">Tu perfil</legend><div class="slots" id="slots"></div></fieldset>
+    <label class="field" id="code-row">Código del grupo<input name="code" autocomplete="off" autocapitalize="none" required></label>
+    <p class="err" id="choose-err" role="alert"></p><button class="cta" type="submit">Este soy yo</button></form>
+
+  <div class="only ready">
+    <section class="mine"><button class="me" id="me" type="button"></button><p class="count" id="count"></p><p class="gap" id="gap"></p>
+      <button class="cta" id="add" type="button">Me he comido un taco</button></section>
+    <section><h2>Ranking</h2>
+      <div class="periods" id="period" role="group" aria-label="Periodo"><button type="button" data-v="week">Semana</button><button type="button" data-v="month">Mes</button><button type="button" data-v="year">Año</button><button type="button" data-v="all">Siempre</button></div>
+      <ol class="rank" id="rank"></ol></section>
+    <section><h2>Las pruebas</h2><div class="wall" id="wall"></div><button class="quiet" id="more" type="button">Ver más</button></section>
+    <footer><p id="mode"></p><button class="quiet" id="logout" type="button"></button></footer>
+  </div>
+</main>
+
+<dialog id="dlg-taco" aria-labelledby="t-taco"><form id="f-taco">
+  <div class="dtop"><h2 id="t-taco">Enseña la prueba</h2><button class="x" type="button" data-close aria-label="Cerrar">×</button></div>
+  <label class="shot"><input id="file" type="file" accept="image/*"><img id="preview" alt="Tu foto del taco" hidden><span id="shot-txt">Haz o elige una foto del taco</span></label>
+  <fieldset><legend>¿Cuál te has comido?</legend><div class="menu" id="menu"></div></fieldset>
+  <label class="field" id="price-row" hidden>Precio (€)<input name="price" type="number" inputmode="decimal" min="0.01" max="99" step="0.01" required></label>
+  <label class="field">Comentario<input name="note" maxlength="120" placeholder="Opcional" autocomplete="off"></label>
+  <p class="warn">Una vez sumado, no se puede borrar.</p>
+  <p class="err" id="taco-err" role="alert"></p>
+  <button class="cta" type="submit" id="send">Sumar taco</button>
+</form></dialog>
+<dialog id="dlg-profile" aria-labelledby="t-profile"><div class="dtop"><h2 id="t-profile"></h2><button class="x" type="button" data-close aria-label="Cerrar">×</button></div><dl id="facts"></dl><div class="wall" id="pwall"></div></dialog>
+<dialog id="dlg-photo" aria-label="Foto del taco"><button class="x" type="button" data-close aria-label="Cerrar">×</button><img id="big" alt=""><div id="big-txt"></div></dialog>
+<div id="toast" role="status"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
