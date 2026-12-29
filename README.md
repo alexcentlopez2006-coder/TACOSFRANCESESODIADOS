@@ -5,13 +5,15 @@ Quién se come más tacos franceses: CENT, S3, FERGS, HUGO o ENRIQUE. Cada uno s
 ## Ponerla en marcha (una vez)
 
 1. En https://console.firebase.google.com crea un proyecto. Vale el plan gratuito (Spark).
-2. **Authentication** > Método de acceso > activa **Google**.
+2. **Authentication** > Método de acceso > activa **Correo electrónico/contraseña** (la app lo usa por dentro para los PIN).
 3. **Firestore Database** > Crear base de datos (modo producción).
 4. En Firestore crea la colección `secret`, documento `invite`, campo `code` (string) con el código del grupo.
 5. Configuración del proyecto > Tus apps > Web: copia `firebaseConfig` en `public/firebase-config.js` (`export default { ... };`).
 6. `npx firebase-tools login` y `npx firebase-tools deploy --project TU_PROYECTO`.
 
-Si alguien elige mal su perfil, borra en la consola `claims/<su uid>` y `profiles/<NOMBRE>`. Un taco falso se borra en `tacos` y `photos` (mismo id).
+La primera vez, cada uno toca su nombre, inventa un PIN de 6 números y pone el código del grupo.
+
+Si alguien olvida su PIN o coge el perfil equivocado: mira el `uid` en `profiles/<NOMBRE>`, borra ese documento y `claims/<uid>`, y que lo cree de nuevo. Sus tacos no se pierden. Un taco falso se borra en `tacos` y `photos` (mismo id).
 
 ## Cómo está hecha
 

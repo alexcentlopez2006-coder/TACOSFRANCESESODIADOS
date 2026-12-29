@@ -18,7 +18,11 @@ const nameOf = id => MENU.find(m => m.id === id)?.name ?? 'Taco';
 const when = t => new Date(t).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const crown = () => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), u = document.createElementNS(s.namespaceURI, 'use'); s.setAttribute('class', 'crown'); s.setAttribute('aria-hidden', 'true'); u.setAttribute('href', '#crown'); s.append(u); return s; };
 
-let db, period = 'all', shown = 12, img = null, reading = 0, sending = false;
+// Color y siglas de cada uno.
+const LOOK = { CENT: ['C', '#ff7a9c'], S3: ['S3', '#ffd35c'], FERGS: ['F', '#6fe3ea'], HUGO: ['H', '#93e672'], ENRIQUE: ['E', '#c0a6ff'] };
+const avatar = slot => { const a = el('span', 'av', LOOK[slot][0]); a.style.setProperty('--c', LOOK[slot][1]); a.setAttribute('aria-hidden', 'true'); return a; };
+
+let db, picked = null, period = 'all', shown = 12, img = null, reading = 0, sending = false;
 
 function since(p) {
   const n = new Date(), d = new Date(n.getFullYear(), n.getMonth(), n.getDate());
@@ -61,27 +65,37 @@ function openProfile(slot) {
   const mine = newest(db.tacos.filter(t => t.slot === slot)), c = {};
   mine.forEach(t => c[t.taco] = (c[t.taco] || 0) + 1);
   const best = Math.max(0, ...Object.values(c)), fav = MENU.filter(m => c[m.id] === best && best).map(m => m.name).join(' y ');
-  $('#t-profile').textContent = slot;
+  $('#t-profile').textContent = slot; $('#prof-av').replaceChildren(avatar(slot));
   $('#facts').replaceChildren(...[['Tacos', mine.length], ['Favorito', fav || 'Aún ninguno'], ['Se ha gastado', eur(mine.reduce((s, t) => s + t.price, 0))]].map(([k, v]) => { const d = el('div'); d.append(el('dt', '', k), el('dd', '', v)); return d; }));
   $('#pwall').replaceChildren(...(mine.length ? mine.map(t => tile(t, false)) : [el('p', 'empty', 'Sin pruebas todavía.')]));
   $('#dlg-profile').showModal();
 }
 
+function renderPick() {
+  $('#pick').hidden = !!picked; $('#f-pin').hidden = !picked;
+  $('#pick-help').textContent = store.shared ? '' : 'Modo prueba: solo se guarda en este móvil.';
+  $('#slots').replaceChildren(...store.SLOTS.map(s => {
+    const b = el('button'); b.type = 'button';
+    b.append(avatar(s), el('span', '', s)); if (!db.taken.includes(s)) b.append(el('small', '', 'Sin estrenar'));
+    b.onclick = () => { picked = s; $('#f-pin').reset(); $('#pin-err').textContent = ''; renderPick(); $('#f-pin').pin.focus(); }; return b;
+  }));
+  if (!picked) return;
+  const first = !db.taken.includes(picked), g = $('#f-pin');
+  $('#pin-av').replaceChildren(avatar(picked)); $('#pin-title').textContent = picked;
+  $('#pin-help').textContent = first ? 'Primera vez: inventa tu PIN. Lo necesitarás para entrar.' : 'Mete tu PIN para entrar.';
+  g.querySelectorAll('.first').forEach(l => { l.hidden = l.querySelector('input').disabled = !first || (l.id === 'code-row' && !store.shared); });
+  $('#pin-go').textContent = first ? 'Crear mi PIN' : 'Entrar';
+}
+
 function render() {
   document.body.dataset.status = db.status;
-  if (db.status === 'choose') {
-    const picked = $('#f-choose').slot.value;
-    $('#choose-help').textContent = store.shared ? 'Elige bien: el perfil se queda ligado a tu cuenta para siempre.' : 'Modo prueba: solo se guarda en este móvil.';
-    $('#code-row').hidden = $('#code-row input').disabled = !store.shared;
-    $('#slots').replaceChildren(...store.SLOTS.map(s => {
-      const l = el('label'), i = el('input'), off = db.taken.includes(s);
-      Object.assign(i, { type: 'radio', name: 'slot', value: s, required: true, disabled: off, checked: !off && s === picked });
-      l.append(i, el('span', '', s)); if (off) l.append(el('small', '', 'Ya cogido')); return l;
-    }));
-  }
+  $('#account').hidden = db.status !== 'ready';
+  if (db.status === 'choose') renderPick(); else picked = null;
   if (db.status !== 'ready') return;
   const all = table(db.tacos), mine = all.find(r => r.slot === db.me).n, rival = Math.max(...all.filter(r => r.slot !== db.me).map(r => r.n));
-  $('#me').textContent = db.me; $('#me').setAttribute('aria-label', `Ver el perfil de ${db.me}`);
+  $('#me').textContent = `Tacos de ${db.me}`;
+  $('#account').replaceChildren(avatar(db.me)); $('#account').setAttribute('aria-label', `Tu cuenta: ${db.me}`);
+  $('#menu-av').replaceChildren(avatar(db.me)); $('#menu-name').textContent = db.me; $('#menu-n').textContent = tacos(mine);
   $('#count').textContent = mine; $('#count').setAttribute('aria-label', tacos(mine));
   const lead = all.filter(r => r.n === rival && r.slot !== db.me).map(r => r.slot);
   $('#gap').textContent = !mine && !rival ? 'Nadie ha empezado. Estrena tú el marcador.' : mine > rival ? `Vas primero, con ${mine - rival} de ventaja` : mine === rival ? `Empate en cabeza con ${lead.join(' y ')}` : `A ${tacos(rival - mine)} de ${lead.join(' y ')}`;
@@ -92,13 +106,12 @@ function render() {
     const top = max && r.n === max, li = el('li', top ? 'top' : ''), b = el('button'), name = el('span', 'name', r.slot), bar = el('span', 'bar'), fill = el('i');
     if (top) name.append(crown());
     b.type = 'button'; b.onclick = () => openProfile(r.slot); fill.style.width = max ? r.n / max * 100 + '%' : 0; bar.append(fill);
-    b.append(name, el('span', 'n', r.n), bar); li.append(b); return li;
+    b.append(avatar(r.slot), name, el('span', 'n', r.n), bar); li.append(b); return li;
   }));
   const list = newest(db.tacos);
   $('#wall').replaceChildren(...(list.length ? list.slice(0, shown).map(t => tile(t, true)) : [el('p', 'empty', 'Aquí saldrán las fotos. Sin foto no hay taco.')]));
   $('#more').hidden = list.length <= shown;
   $('#mode').textContent = store.shared ? '' : 'Modo prueba: solo se guarda en este móvil.';
-  $('#logout').textContent = store.shared ? 'Cerrar sesión' : 'Cambiar de perfil';
 }
 
 let timer;
@@ -145,19 +158,24 @@ f.onsubmit = async e => {
   finally { sending = false; $('#send').disabled = false; $('#send').textContent = 'Sumar taco'; }
 };
 
-$('#f-choose').onsubmit = async e => {
-  e.preventDefault(); const g = e.target, b = g.querySelector('.cta'); $('#choose-err').textContent = ''; b.disabled = true;
-  try { await store.choose(g.slot.value, g.code.value.trim()); }
-  catch (x) { $('#choose-err').textContent = x.code === 'permission-denied' ? 'Código incorrecto, o alguien acaba de coger ese perfil.' : 'No se ha podido guardar. Mira tu internet.'; }
-  finally { b.disabled = false; }
+let entering = false;
+$('#f-pin').onsubmit = async e => {
+  e.preventDefault(); if (entering) return;
+  const g = e.target, err = $('#pin-err'), first = !db.taken.includes(picked), pin = g.pin.value;
+  err.textContent = '';
+  if (first && pin !== g.pin2.value) { err.textContent = 'Los dos PIN no coinciden.'; g.pin2.value = ''; return g.pin2.focus(); }
+  entering = $('#pin-go').disabled = true;
+  try { await (first ? store.join(picked, pin, g.code.value.trim()) : store.enter(picked, pin)); g.reset(); }
+  catch (x) {
+    err.textContent = { 'permission-denied': 'Código del grupo incorrecto.', 'auth/invalid-credential': 'PIN incorrecto.', 'auth/wrong-password': 'PIN incorrecto.', 'auth/too-many-requests': 'Demasiados intentos. Espera unos minutos.' }[x.code] ?? 'No se ha podido entrar. Mira tu internet y prueba otra vez.';
+    if (!first) { g.pin.value = ''; g.pin.focus(); }
+  } finally { entering = $('#pin-go').disabled = false; }
 };
-$('#login').onclick = async () => {
-  $('#login-err').textContent = '';
-  try { await store.login(); } catch (x) { if (!/popup-closed|cancelled-popup/.test(x.code)) $('#login-err').textContent = x.code === 'auth/popup-blocked' ? 'El navegador ha bloqueado la ventana de Google. Permítela y prueba otra vez.' : 'No se ha podido entrar. Prueba otra vez.'; }
-};
-$('#logout').onclick = () => store.logout();
+$('#f-pin').pin.oninput = e => { if (db.taken.includes(picked) && /^\d{6}$/.test(e.target.value)) $('#f-pin').requestSubmit(); };
+$('#logout').onclick = () => { $('#menu-me').hidePopover(); picked = null; store.logout(); };
+$('#mine').onclick = () => { $('#menu-me').hidePopover(); openProfile(db.me); };
+$('#back').onclick = () => { picked = null; renderPick(); };
 $('#retry').onclick = () => location.reload();
-$('#me').onclick = () => openProfile(db.me);
 $('#more').onclick = () => { shown += 12; render(); };
 $('#period').onclick = e => { if (e.target.dataset.v) { period = e.target.dataset.v; render(); } };
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());

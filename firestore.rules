@@ -16,11 +16,13 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/profiles/$(request.resource.data.slot)).data.uid == uid;
     }
     // profiles/{slot}: qué cuenta tiene cada perfil. Un perfil, un dueño.
+    // Se lee sin entrar: la portada necesita saber quién tiene ya PIN y con qué cuenta interna.
     match /profiles/{slot} {
-      allow read: if request.auth != null;
+      allow read: if true;
       allow create: if request.auth != null
-        && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.keys().hasOnly(['uid', 'email'])
         && request.resource.data.uid == request.auth.uid
+        && request.resource.data.email == request.auth.token.email
         && getAfter(/databases/$(database)/documents/claims/$(request.auth.uid)).data.slot == slot;
     }
     // Tacos: solo crear, solo los tuyos y solo con foto. Sin update ni delete para nadie.

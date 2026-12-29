@@ -8,13 +8,14 @@ const set = p => { state = { ...state, ...p }; emit(state); };
 export const start = f => { emit = f; emit(state); return impl.start(); };
 
 function local() {
-  const KEY = 'tacos-odiados-v2';
+  const KEY = 'tacos-odiados-v3';
   const read = () => { try { const d = JSON.parse(localStorage.getItem(KEY)); if (Array.isArray(d?.tacos)) return d; } catch { /* sin datos */ } return { me: null, tacos: [], photos: {} }; };
-  const show = () => { const d = read(); set({ status: d.me ? 'ready' : 'choose', me: d.me, taken: [], tacos: d.tacos }); };
+  const show = () => { const d = read(); set({ status: d.me ? 'ready' : 'choose', me: d.me, taken: Object.keys(d.pins ?? {}), tacos: d.tacos }); };
   const save = d => { localStorage.setItem(KEY, JSON.stringify(d)); show(); };
   return {
     start: async () => { show(); addEventListener('storage', show); },
-    choose: async slot => save({ ...read(), me: slot }),
+    enter: async (slot, pin) => { const d = read(); if (d.pins?.[slot] !== pin) throw { code: 'auth/invalid-credential' }; save({ ...d, me: slot }); },
+    join: async (slot, pin) => { const d = read(); save({ ...d, me: slot, pins: { ...d.pins, [slot]: pin } }); },
     addTaco: async ({ img, ...t }) => { const d = read(), id = crypto.randomUUID(); d.tacos.push({ ...t, id, slot: d.me, at: Date.now() }); d.photos[id] = img; save(d); },
     photo: async id => read().photos[id],
     logout: async () => save({ ...read(), me: null }),
@@ -22,10 +23,10 @@ function local() {
 }
 
 function remote() {
-  let fb, auth, db, uid, stops = [];
+  let fb, auth, db, uid, joining = false, emails = {}, stops = [];
   const cache = new Map(), stop = () => { stops.forEach(f => f()); stops = []; };
   const fail = e => { console.error(e); set({ status: 'error' }); };
-  function enter(slot) {
+  function open(slot) {
     stop();
     stops.push(fb.onSnapshot(fb.collection(db, 'tacos'), s => set({
       status: 'ready', me: slot,
@@ -41,25 +42,40 @@ function remote() {
         db = fb.initializeFirestore(app, { localCache: fb.persistentLocalCache({ tabManager: fb.persistentMultipleTabManager() }) });
         if (emulator) { fb.connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true }); fb.connectFirestoreEmulator(db, '127.0.0.1', 8080); }
         fb.onAuthStateChanged(auth, async user => {
+          if (joining) return;
           stop(); uid = user?.uid;
-          if (!user) return set({ status: 'login', me: null, tacos: [] });
+          if (!user) {
+            set({ status: 'loading', me: null, tacos: [] });
+            stops.push(fb.onSnapshot(fb.collection(db, 'profiles'), s => {
+              const own = s.docs.filter(d => !d.metadata.hasPendingWrites);
+              emails = Object.fromEntries(own.map(d => [d.id, d.data().email]));
+              set({ status: 'choose', taken: own.map(d => d.id) });
+            }, fail));
+            return;
+          }
           try {
             const claim = await fb.getDoc(fb.doc(db, 'claims', user.uid));
             if (uid !== user.uid) return;
-            if (claim.exists()) return enter(claim.data().slot);
-            stops.push(fb.onSnapshot(fb.collection(db, 'profiles'), s => set({ status: 'choose', taken: s.docs.filter(d => !d.metadata.hasPendingWrites).map(d => d.id) }), fail));
+            if (claim.exists()) open(claim.data().slot); else await fb.signOut(auth);
           } catch (e) { fail(e); }
         });
       } catch (e) { fail(e); }
     },
-    async login() {
-      if (config.emulator) return fb.signInWithCredential(auth, fb.GoogleAuthProvider.credential(JSON.stringify({ sub: config.emulator, email: config.emulator + '@example.com', email_verified: true })));
-      await fb.signInWithPopup(auth, new fb.GoogleAuthProvider());
-    },
-    async choose(slot, code) {
-      const b = fb.writeBatch(db);
-      b.set(fb.doc(db, 'claims', uid), { slot, code }); b.set(fb.doc(db, 'profiles', slot), { uid });
-      await b.commit(); enter(slot);
+    enter: (slot, pin) => fb.signInWithEmailAndPassword(auth, emails[slot], pin),
+    // Primera vez: crea la cuenta interna y la liga al perfil. El correo lleva una parte al azar
+    // para que nadie sin el código del grupo pueda ocupar el nombre de otro.
+    async join(slot, pin, code) {
+      joining = true;
+      try {
+        const email = `${slot.toLowerCase()}-${crypto.randomUUID()}@example.com`;
+        const { user } = await fb.createUserWithEmailAndPassword(auth, email, pin);
+        try {
+          const b = fb.writeBatch(db);
+          b.set(fb.doc(db, 'claims', user.uid), { slot, code }); b.set(fb.doc(db, 'profiles', slot), { uid: user.uid, email });
+          await b.commit();
+        } catch (e) { await fb.deleteUser(user).catch(() => fb.signOut(auth)); throw e; }
+        uid = user.uid; open(slot);
+      } finally { joining = false; }
     },
     async addTaco({ img, ...t }) {
       const ref = fb.doc(fb.collection(db, 'tacos')), b = fb.writeBatch(db);
@@ -77,4 +93,4 @@ function remote() {
   };
 }
 const impl = shared ? remote() : local();
-export const { login, choose, addTaco, photo, logout } = impl;
+export const { enter, join, addTaco, photo, logout } = impl;
